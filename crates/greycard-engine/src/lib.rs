@@ -19,6 +19,7 @@
 //! runs on the CPU.
 
 pub mod ai;
+pub mod as_camera;
 pub mod camera;
 pub mod camera_match;
 pub mod decode_gate;

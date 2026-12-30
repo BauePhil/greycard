@@ -342,6 +342,7 @@ pub(crate) fn show_section_resets(st: &State, app: &App, edit: &Edit, target: Op
     if app.get_section_resets() != live {
         app.set_section_resets(live);
     }
+    crate::panel::as_camera::show(st, app);
     crate::sidebars::show_tool_dots(st, app, edit);
 }
 

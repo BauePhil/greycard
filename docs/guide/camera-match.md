@@ -12,6 +12,14 @@ your raws.
 Nothing is shipped: every fitted look is made on your machine, from
 your frames.
 
+For one raw on its own, press **As shot** beside **Auto** in the
+**LIGHT** section instead. It sets the light, color, mixer, and grading
+sliders so the picture looks like the JPEG in that raw, which takes some
+seconds, and replaces any look, curves, or film on the frame. It is one
+step in the history, so **Ctrl+Z** gives your own settings back. It
+leaves **Denoise** alone: these sliders can bring up color noise the
+camera cleaned out of its JPEG.
+
 ## What a fitted look is
 
 greycard develops a sample of your frames, lays each camera JPEG over

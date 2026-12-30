@@ -87,7 +87,11 @@ impl Picture {
         Plane {
             width: self.width,
             height: self.height,
-            data: self.data.iter().map(|p| luminance(decode3(*p))).collect(),
+            data: self
+                .data
+                .par_iter()
+                .map(|p| luminance(decode3(*p)))
+                .collect(),
         }
     }
 
@@ -97,19 +101,20 @@ impl Picture {
     /// grid pixels; bilinear, the edge pixel repeated outside.
     pub fn warp_to(&self, width: usize, height: usize, scale: f32, dy: f32, dx: f32) -> Picture {
         let map = Mapping::new(self.width, self.height, width, height, scale, dy, dx);
-        let mut data = Vec::with_capacity(width * height);
-        for y in 0..height {
-            for x in 0..width {
-                let (sy, sx) = map.source(y, x);
-                data.push(bilinear(
+        let data = (0..width * height)
+            .into_par_iter()
+            .with_min_len(width.max(1))
+            .map(|i| {
+                let (sy, sx) = map.source(i / width, i % width);
+                bilinear(
                     self.width,
                     self.height,
                     |yy, xx| self.data[yy * self.width + xx],
                     sy,
                     sx,
-                ));
-            }
-        }
+                )
+            })
+            .collect();
         Picture::new(width, height, data)
     }
 
@@ -530,7 +535,7 @@ fn encoded(p: &Picture) -> Plane {
         height: p.height,
         data: p
             .data
-            .iter()
+            .par_iter()
             .map(|c| srgb_encode(luminance(decode3(*c)).max(0.0)))
             .collect(),
     }

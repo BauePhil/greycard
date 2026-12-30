@@ -397,6 +397,7 @@ with a drag moves the picture; a tap of **Space** still zooms.
 | O | Show the mask; in the crop, the next guide over it |
 | Shift+O | In the crop, turn the golden spiral or the triangles |
 | \ | Show the frame as it was, and back; in Compare, open the pinned frame or the one beside it |
+| Ctrl+Shift+Y | Show the camera's preview from the raw, and back |
 | Y | Show the Original beside the edit, and back |
 | Shift+Y | Side by side or split |
 | ↑ ↓ ← →, + − | Nudge the focused slider, or its typed value with ↑ ↓; Shift on an arrow for more, Ctrl on the slider for less, and Shift on a drag for finer |

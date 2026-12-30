@@ -1,4 +1,5 @@
 pub(crate) mod archive;
+pub(crate) mod as_camera;
 pub(crate) mod assets;
 pub(crate) mod beside;
 pub(crate) mod browser;

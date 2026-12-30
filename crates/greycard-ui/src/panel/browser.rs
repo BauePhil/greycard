@@ -3063,6 +3063,7 @@ fn follow_paths(st: &mut State, was: &Path, to: &Path) {
                 lens_frame,
                 crop_fit_due,
                 before_as_shot,
+                as_camera,
                 zoom_back,
                 walk,
                 // `painted::file_moved`, and `file_moved` after this.
@@ -3268,6 +3269,7 @@ fn follow_paths(st: &mut State, was: &Path, to: &Path) {
         panel_stand_in.as_mut(),
         lens_frame.as_mut().map(|k| &mut k.path),
         before_as_shot.as_mut().map(|(k, _)| &mut k.path),
+        as_camera.as_mut().map(|r| &mut r.key.path),
         frame.map(|(k, _)| &mut k.path),
         arriving.as_mut().map(|a| &mut a.frame.path),
         placed.as_mut().map(|k| &mut k.path),

@@ -49,6 +49,10 @@ pub const ROW_CHARS: usize = 36;
 /// The Light section's Auto: the light sliders set from the picture.
 pub const AUTO_LIGHT: &str = "Auto";
 
+/// The Light section's As shot in camera: the sliders fitted to the
+/// camera's JPEG.
+pub const AS_CAMERA: &str = "As shot in camera";
+
 /// A preset laid over the frame on its own.
 pub fn preset_label(name: &str) -> String {
     format!("Preset: {name}")

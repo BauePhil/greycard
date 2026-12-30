@@ -184,6 +184,22 @@ pub fn status(
     )
 }
 
+/// The status line while the camera's picture shows on its own key: as
+/// [`status`] has it, with no develop on its way.
+pub fn status_kept(
+    size: (u32, u32),
+    small: bool,
+    local: crate::cull::Origin,
+    at: (f32, bool),
+) -> String {
+    tr!(
+        "{word}: {what}, {at}",
+        word = word(),
+        what = picture_words(size, small, local),
+        at = zoom_words(at.0, at.1)
+    )
+}
+
 /// The picture shown, in the status line's words: the camera's JPEG
 /// (inside the raw or beside it), a small one, or the local preview
 /// kept in the cache.

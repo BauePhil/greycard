@@ -312,6 +312,10 @@ balance on".
   edit's crop and at the same zoom, and the status line says
   "Original". Press it again, or press any other key or change
   anything, to see the edit.
+- **Ctrl+Shift+Y**, or **View > Camera preview**, shows the JPEG the
+  camera put inside the raw, whole and without your crop, at the same
+  zoom. Press it again, or press any other key or change anything, to
+  see the edit. A file with no preview in it says so in the status line.
 - **Y** shows the Original beside the edit: the Original on the left,
   labeled "Original" as \\ labels it, and the edit on the right, at the
   same zoom and the same place: the wheel, Space, Z, and a drag in

@@ -772,6 +772,7 @@ pub(crate) fn leave_cull(st: &mut State, app: &App, worker: &Worker, with: Optio
             small,
             local,
             (st.develop.zoom, own),
+            true,
         );
     }
     // A frame standing in under an unreadable sidecar keeps its
@@ -2079,6 +2080,70 @@ pub(crate) fn start_placeholder(st: &mut State, app: &App, cell: usize) {
     show_overlays(st, app, standing_in(st).is_some() || waits_bare(st));
 }
 
+/// Whether the frame `cell` may have a camera's preview to show on its
+/// key: a raw in reach, on a row to draw it from, whose decode has not
+/// come back with nothing.
+pub(crate) fn has_camera(st: &State, cell: usize) -> bool {
+    row_of(st, cell).is_some()
+        && placeholder::worth_it(st.path_of(cell))
+        && loupe_plan(st, cell).file
+        && !st
+            .culling
+            .hold
+            .as_ref()
+            .is_some_and(|h| h.failed.contains_key(&cell))
+}
+
+/// The camera's preview of the open frame `cell`, put up by its key
+/// (`original::camera_key`) as a stand-in is: always the JPEG inside
+/// the raw, never the edit's picture nor a JPEG beside the raw. The
+/// develop on screen stays until it is decoded.
+pub(crate) fn show_camera(st: &mut State, app: &App, cell: usize) {
+    let size = (app.get_view_width().max(app.get_view_height()).max(1) as u32).max(1024);
+    let hold = st
+        .culling
+        .hold
+        .get_or_insert_with(|| Cull::new(slint::SharedString::new(), size));
+    let inside = |p: &Arc<cull::Preview>| p.origin() == cull::Origin::Camera;
+    if hold.cache.full(cell).is_some_and(|p| !inside(p)) {
+        let dropped = hold.cache.drop_full();
+        hold.let_go(dropped);
+    }
+    // A full-size copy asked for the stand-in may be of another picture.
+    hold.full_asked.remove(&cell);
+    if hold.cache.best(cell).is_some_and(inside) {
+        st.culling.placeholder = Some(placeholder::Wait::in_hand(cell, st.develop.generation));
+        placeholder_arrived(st, app, cell);
+        return;
+    }
+    st.culling.placeholder = Some(placeholder::Wait::asked(cell, st.develop.generation, None));
+    let want = cull::Want::of_file(cell, st.path_of(cell).clone(), size)
+        .of_version(st.cells[cell].version.clone())
+        .camera_only(true);
+    st.culling.prefetch.want(vec![want]);
+}
+
+/// The view on the develop moved onto the camera's preview its key puts
+/// up: at the same zoom, about the same place of the picture.
+fn view_onto_camera(st: &mut State, app: &App, cell: usize) {
+    st.culling.laid = None;
+    st.develop.zoom_glide = None;
+    let place = st.develop.laid.as_ref().and_then(|laid| {
+        let (w, h) = laid.geometry.plane_size(laid.source.0, laid.source.1);
+        let (x, y) = laid.frame.origin;
+        let (cx, cy) = st.develop.center;
+        (w > 0.0 && h > 0.0).then(|| ((x + cx) / w, (y + cy) / h))
+    });
+    let full = standing_plane(st, app, cell, true).map(|(_, full)| full);
+    st.develop.image_size = (0, 0);
+    if st.develop.zoom > 0.0
+        && let (Some((x, y)), Some((w, h))) = (place, full)
+    {
+        st.develop.image_size = (w.round() as u32, h.round() as u32);
+        st.develop.center = (x.clamp(0.0, 1.0) * w, y.clamp(0.0, 1.0) * h);
+    }
+}
+
 /// Frame `cell` under a network mount waited on empty: no picture of
 /// another frame carried, and none of its own on its way here.
 fn wait_bare(st: &mut State, app: &App, cell: usize) {
@@ -2176,12 +2241,17 @@ fn at_carried_zoom(st: &State) -> bool {
 /// the share already: the stand-in keeps to its own pixels until that
 /// lands. Not for an edited frame, which stands in with its edit's
 /// picture, nor one held at its own size already.
+///
+/// The camera's preview shown by its key takes it at any zoom, whatever
+/// the frame's edit and wherever the file is: no develop is coming.
 fn ask_full_stand_in(st: &mut State, cell: usize) {
+    let keyed = crate::panel::original::camera_on(st);
     if st.current != Some(cell)
-        || !at_carried_zoom(st)
-        || crate::edited::held_edited(st, cell)
         || !loupe_plan(st, cell).file
-        || on_a_share(&st.views.library, st.path_of(cell))
+        || !keyed
+            && (!at_carried_zoom(st)
+                || crate::edited::held_edited(st, cell)
+                || on_a_share(&st.views.library, st.path_of(cell)))
     {
         return;
     }
@@ -2206,7 +2276,7 @@ fn ask_full_stand_in(st: &mut State, cell: usize) {
     let whole = crop_stored(st, cell);
     let path = st.path_of(cell).clone();
     let version = st.cells[cell].version.clone();
-    let picture = companion_picture(&st.views.companions, &path);
+    let picture = companion_picture(&st.views.companions, &path).filter(|_| !keyed);
     let Some(hold) = st.culling.hold.as_mut() else {
         return;
     };
@@ -2218,6 +2288,7 @@ fn ask_full_stand_in(st: &mut State, cell: usize) {
         cull::Want::of_file(cell, path, 0)
             .of_version(version)
             .with_picture(picture)
+            .camera_only(keyed)
             .whole(whole),
     );
 }
@@ -2264,8 +2335,11 @@ pub(crate) fn standing_in(st: &State) -> Option<usize> {
 /// it is in hand: the develop lands on the same view and changes only
 /// the look. Never for a small JPEG (`Preview::small`), nor while only
 /// the screen-size copy is in.
+///
+/// None for the camera's preview on its key: it is there to be compared
+/// with the edit, so the two are drawn at one scale.
 pub(crate) fn stand_in_most(st: &State) -> Option<f32> {
-    if st.culling.cull.is_some() {
+    if st.culling.cull.is_some() || crate::panel::original::camera_on(st) {
         return None;
     }
     let file = standing_in(st)?;
@@ -2360,6 +2434,14 @@ fn placeholder_arrived(st: &mut State, app: &App, cell: usize) {
     {
         return;
     }
+    if crate::panel::original::camera_on(st) {
+        view_onto_camera(st, app, cell);
+        say_standing(st, app, cell);
+        show_overlays(st, app, true);
+        ask_full_stand_in(st, cell);
+        app.window().request_redraw();
+        return;
+    }
     // `--snapshot-placeholder` with `--zoom` keeps the zoom on the
     // frame it steps to, for a capture of a stand-in zoomed in.
     let captured = st.launch.snapshot_placeholder && st.develop.zoom > 0.0;
@@ -2402,6 +2484,7 @@ fn say_standing(st: &State, app: &App, cell: usize) {
         preview.small(),
         preview.origin(),
         (st.develop.zoom, preview.own_size()),
+        !crate::panel::original::camera_on(st),
     );
 }
 
@@ -3521,8 +3604,13 @@ pub(crate) fn say_placeholder(
     small: bool,
     local: cull::Origin,
     at: (f32, bool),
+    developing: bool,
 ) {
-    let line = placeholder::status(shown, small, local, at);
+    let line = if developing {
+        placeholder::status(shown, small, local, at)
+    } else {
+        placeholder::status_kept(shown, small, local, at)
+    };
     if app.get_placeholder_status() != line.as_str() {
         app.set_placeholder_status(line.into());
     }
@@ -3635,6 +3723,7 @@ pub(crate) fn deliver_preview(app: &App, loaded: cull::Loaded) {
     let current = st.current;
     let zoomed = any_zoomed(st);
     let culling = st.culling.cull.is_some();
+    let keyed = !culling && current == Some(file) && crate::panel::original::camera_on(st);
     // The frames whose full-size copies are taken in: those held whole
     // at 1:1 while culling, the one standing in otherwise.
     let shown: Vec<usize> = match (st.culling.cull.as_ref(), current) {
@@ -3673,7 +3762,11 @@ pub(crate) fn deliver_preview(app: &App, loaded: cull::Loaded) {
             // (a stand-in's before the mode, the mode's before it was
             // left, a tile's before Compare versions) and the right one
             // is on its way: it is not taken in, and asked for nothing.
-            let camera = culling && !cull.shows_edit(file);
+            let camera = keyed || culling && !cull.shows_edit(file);
+            // The key's picture is the JPEG inside the raw alone.
+            if keyed && preview.origin() != cull::Origin::Camera {
+                return;
+            }
             if !preview.full && !preview.fits(camera) {
                 return;
             }
@@ -3814,6 +3907,7 @@ pub(crate) fn deliver_preview(app: &App, loaded: cull::Loaded) {
         } else {
             drop_placeholder(st, app);
         }
+        crate::panel::original::camera_missing(st, app);
     }
 }
 
@@ -4057,8 +4151,12 @@ fn draw_cull(st: &mut State, app: &App, state: &Rc<Shared>) {
     // The mode itself, or the camera's picture standing in for a
     // develop: the mode just left, or a frame just selected.
     let holding = st.culling.cull.is_none();
+    // The camera's preview on its key, and not standing in for a develop.
+    let keyed = holding && crate::panel::original::camera_on(st);
     if !holding {
         ask_whole(st);
+    } else if keyed {
+        ask_full_stand_in(st, selected);
     }
     // Which frame is drawn: while one stands in, the frame there is a
     // picture of, which lags the selection until its own is decoded.
@@ -4291,6 +4389,7 @@ fn draw_cull(st: &mut State, app: &App, state: &Rc<Shared>) {
             n.small,
             n.local,
             (st.develop.zoom, n.own),
+            !keyed,
         );
     }
     // The frame that shows it is the one a timing hook measures to.

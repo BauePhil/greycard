@@ -102,6 +102,8 @@ pub(crate) struct Develop {
     /// never the edit's; dropped when the white is set any other way
     /// (`panel::color::forget_before_as_shot`).
     pub(crate) before_as_shot: Option<(crate::versions::Key, (f32, f32))>,
+    /// The fit As shot in camera waits on (`panel::as_camera`).
+    pub(crate) as_camera: Option<crate::panel::as_camera::Run>,
     /// The last preview matrix, keyed by what it was computed for.
     pub(crate) white_cache: Option<(WhiteKey, Matrix3)>,
     /// What the picture on screen's masks made their white balances

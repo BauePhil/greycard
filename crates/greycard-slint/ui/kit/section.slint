@@ -86,6 +86,10 @@ export component Section inherits VerticalLayout {
     // `action-enabled` is false.
     in property <bool> action-button: false;
     in property <bool> action-enabled: true;
+    // A second command after the first, a button as it is. Empty for none.
+    in property <string> second-action;
+    in property <bool> second-action-enabled: true;
+    callback second-action-clicked();
     // A reset at the header's right, left of the switch or of its
     // room: a click puts the whole section back to what a new edit
     // has, as one step, and leaves the fold and the section's place as
@@ -410,6 +414,25 @@ export component Section inherits VerticalLayout {
                             text: root.action;
                             enabled: root.action-enabled;
                             clicked => { root.action-clicked(); }
+                        }
+                    }
+                    if root.second-action != "" && !root.collapsed: Rectangle {
+                        width: Theme.space-1 + second-action-button.preferred-width;
+                        // As the first's: no fold from a dimmed button.
+                        TouchArea {
+                            x: second-action-button.x;
+                            y: second-action-button.y;
+                            width: second-action-button.width;
+                            height: second-action-button.height;
+                        }
+                        second-action-button := PanelButton {
+                            x: Theme.space-1;
+                            width: self.preferred-width;
+                            height: Theme.icon + 2 * Theme.space-1;
+                            y: (parent.height - self.height) / 2;
+                            text: root.second-action;
+                            enabled: root.second-action-enabled;
+                            clicked => { root.second-action-clicked(); }
                         }
                     }
                     // Cut first, so a long one (a version's name) never

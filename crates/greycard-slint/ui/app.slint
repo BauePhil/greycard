@@ -159,6 +159,9 @@ export component App inherits Window {
     /// again.
     in-out property <bool> original-on: false;
     callback original-key();
+    /// The camera's preview inside the raw in place of the edit, and
+    /// back; `original-on` while it shows, as for the Original.
+    callback camera-preview-key();
     // The Original beside the edit (Y), side by side or split by a
     // divider (Shift+Y), and the window's picture of it.
     in-out property <bool> beside-on: false;
@@ -2617,6 +2620,8 @@ export component App inherits Window {
     // Raised for a snapshot: Auto's menu of presets, open.
     in-out property <bool> wb-presets-shown: false;
     callback light-auto();
+    in-out property <bool> as-camera-fitting: false;
+    callback light-as-camera();
     // As shot switched on the panel (`panel::color`): on, the
     // sliders go back to the camera's white.
     callback as-shot-toggled();
@@ -5929,6 +5934,12 @@ export component App inherits Window {
                 activated => { root.menu-chord("\\", false); }
             }
             MenuItem {
+                // Menu bar: View, the JPEG the camera put in the raw
+                title: @tr("Camera preview");
+                enabled: root.bar-develop;
+                activated => { root.menu-chord("Ctrl+Shift+Y", false); }
+            }
+            MenuItem {
                 // Menu bar: View, side-by-side before/after comparison
                 title: @tr("Side by side");
                 enabled: root.bar-develop;
@@ -6096,7 +6107,7 @@ export component App inherits Window {
             // Any key but its own turns the Original back to the edit,
             // and goes on to do what it does. Not under a sheet, whose
             // keys leave the picture behind it alone.
-            if (root.original-on && chord != "\\" && !root.sheet-open()) { root.original-off(); }
+            if (root.original-on && chord != "\\" && chord != "Ctrl+Shift+Y" && !root.sheet-open()) { root.original-off(); }
             if (!repeat) { root.fill-esc-held = false; }
             // Back and forward through screen history in every module.
             // Runs after Original reset and drag checks, and does not
@@ -6739,6 +6750,12 @@ export component App inherits Window {
             if (chord == "\\" && !root.grid-open && !root.cull-mode
                 && (!root.lightbox || root.lightbox-loupe)) {
                 if (!repeat) { root.original-key(); }
+                return EventResult.accept;
+            }
+            // The camera's preview and back, in the Loupe. Held, once.
+            if (chord == "Ctrl+Shift+Y" && !root.grid-open && !root.cull-mode
+                && (!root.lightbox || root.lightbox-loupe)) {
+                if (!repeat) { root.camera-preview-key(); }
                 return EventResult.accept;
             }
             // The Original beside the edit, in the Loupe, and side by
@@ -7739,6 +7756,8 @@ export component App inherits Window {
                                     raw-input: root.raw-input;
                                     auto-shown: root.target == 0;
                                     light-auto => { root.light-auto(); }
+                                    as-camera-fitting: root.as-camera-fitting;
+                                    light-as-camera => { root.light-as-camera(); }
                                     view-changed => { root.view-changed(); }
                                     highlight-fill <=> root.highlight-fill;
                                     highlight-fill-takes: root.highlight-fill-takes;

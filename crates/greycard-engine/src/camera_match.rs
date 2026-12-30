@@ -1783,9 +1783,37 @@ fn measure_developed(
 /// registration holds for every finish of the same develop.
 pub(crate) struct Laid {
     pub(crate) reg: greycard_match::Registration,
-    laid: Picture,
-    coverage: greycard_match::Plane,
+    pub(crate) laid: Picture,
+    pub(crate) coverage: greycard_match::Plane,
     pub(crate) first: Pairs,
+}
+
+#[cfg(test)]
+impl Laid {
+    /// `laid` as it stands, covered all over, with no pair taken.
+    pub(crate) fn over(laid: Picture) -> Self {
+        let (width, height) = (laid.width, laid.height);
+        Self {
+            reg: greycard_match::Registration {
+                scale: 1.0,
+                dy: 0.0,
+                dx: 0.0,
+                ncc: 1.0,
+            },
+            coverage: greycard_match::Plane {
+                width,
+                height,
+                data: vec![1.0; width * height],
+            },
+            first: Pairs {
+                pairs: Vec::new(),
+                rows: 0,
+                cols: 0,
+                total: 0,
+            },
+            laid,
+        }
+    }
 }
 
 /// [`fit_edit`] carrying `lift`, so a lifted frame (such as Fujifilm
@@ -1821,9 +1849,27 @@ fn lay_with_lift(
     curve: DisplayCurve,
     lift: Option<f32>,
 ) -> Result<Laid, String> {
-    let edit = fit_edit_with_lift(curve, lift);
+    lay_under(developed, jpeg, &fit_edit_with_lift(curve, lift))
+}
+
+/// Lay `jpeg` over `developed` finished under `edit`, which moves no
+/// pixel.
+pub(crate) fn lay_under(
+    developed: &mut crate::worker::FrameDevelop,
+    jpeg: &Picture,
+    edit: &Edit,
+) -> Result<Laid, String> {
+    lay_with_render(developed, jpeg, edit).map(|(laid, _)| laid)
+}
+
+/// [`lay_under`], and the finish the JPEG was laid over.
+pub(crate) fn lay_with_render(
+    developed: &mut crate::worker::FrameDevelop,
+    jpeg: &Picture,
+    edit: &Edit,
+) -> Result<(Laid, Picture), String> {
     let render = developed
-        .finish(&edit, &settings())
+        .finish(edit, &settings())
         .map_err(|e| e.to_string())?;
     let render = picture_of(&render);
     let reg = register_through_grain(&render, jpeg);
@@ -1837,12 +1883,13 @@ fn lay_with_lift(
     let laid = jpeg.warp_to(w, h, reg.scale, reg.dy, reg.dx);
     let coverage = jpeg.coverage(w, h, reg.scale, reg.dy, reg.dx);
     let first = greycard_match::pairs::pairs(&render, &laid, &coverage);
-    Ok(Laid {
+    let laid = Laid {
         reg,
         laid,
         coverage,
         first,
-    })
+    };
+    Ok((laid, render))
 }
 
 /// The block pairs of `developed` finished under `curve` with

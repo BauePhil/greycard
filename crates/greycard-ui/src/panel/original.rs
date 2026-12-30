@@ -7,6 +7,11 @@
 //! once a frame and turn, and kept; so is the edit's picture it stood
 //! over, so a press either way swaps two pictures already on the GPU.
 //! An edit, a key, a turn, or another frame turns it back.
+//!
+//! The camera's preview, the JPEG inside the raw, shows on a key of its
+//! own the same way ([`camera_key`]): drawn by the loupe, as where it
+//! stands in for a develop (`cull::show_camera`), over the same picture
+//! of the edit put back after.
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -99,6 +104,8 @@ pub(crate) fn start_moved(st: &State) -> bool {
 pub(crate) struct Original {
     /// The Original is on show, or on its way.
     pub(crate) on: bool,
+    /// What is on show is the camera's preview, not the Original.
+    camera: bool,
     /// What it shows: the frame's default under the edit's geometry.
     pub(crate) edit: Option<Edit>,
     /// The frame and the turn its picture is of.
@@ -200,7 +207,14 @@ impl Shown {
 /// up; none while it is off or still on its way.
 pub(crate) fn shown(st: &State) -> Option<&Edit> {
     let o = &st.develop.original;
-    o.edit.as_ref().filter(|_| o.on && o.asked.is_none())
+    o.edit
+        .as_ref()
+        .filter(|_| o.on && !o.camera && o.asked.is_none())
+}
+
+/// Whether the camera's preview is on show by its key, or on its way.
+pub(crate) fn camera_on(st: &State) -> bool {
+    st.develop.original.on && st.develop.original.camera
 }
 
 /// The frame's Original under `edit`'s geometry: its crop, turn,
@@ -240,10 +254,77 @@ pub(crate) fn edit_picture_whole(st: &State) -> bool {
         && !crate::panel::viewport::settling(st)
 }
 
-/// The key: the Original if the edit shows, the edit if the Original
-/// does. Only over the open frame's own develop, up and not culled.
-pub(crate) fn key(st: &mut State, app: &App, worker: &Worker) {
+/// The edit's picture a press stands over, to be put back after, when
+/// it is the latest develop of it, all made; none when it is not, and
+/// the edit then develops again. From one key's picture to the other's
+/// it is the one the first stood over. `None` where neither key shows
+/// anything: only over the open frame's own develop, up and not culled.
+fn stands_over(st: &mut State) -> Option<Option<Shown>> {
     if st.develop.original.on {
+        return Some(st.develop.original.edited.take());
+    }
+    if st.culling.cull.is_some()
+        || !crate::panel::edit::develops_here(st)
+        || crate::panel::viewport::own_develop(st).is_none()
+        || crate::panel::cull::standing_in(st).is_some()
+    {
+        return None;
+    }
+    let whole = edit_picture_whole(st);
+    Some(if whole { Shown::on_screen(st) } else { None })
+}
+
+/// The camera preview's key: the JPEG inside the raw if the edit or the
+/// Original shows, the edit if it does.
+pub(crate) fn camera_key(st: &mut State, app: &App) {
+    if camera_on(st) {
+        off(st, app, false);
+        return;
+    }
+    let Some(c) = st.current else {
+        return;
+    };
+    if !crate::panel::cull::has_camera(st, c) {
+        app.set_status(no_camera().into());
+        return;
+    }
+    let Some(edited) = stands_over(st) else {
+        return;
+    };
+    crate::panel::beside::off(st, app);
+    let o = &mut st.develop.original;
+    o.word.unsay(app);
+    o.edited = edited;
+    o.on = true;
+    o.camera = true;
+    o.asked = None;
+    o.reread = None;
+    app.set_original_on(true);
+    // A develop on its way is not wanted now.
+    st.develop.generation += 1;
+    app.set_busy(false);
+    crate::panel::cull::show_camera(st, app, c);
+    app.window().request_redraw();
+}
+
+fn no_camera() -> String {
+    tr!("No camera preview in this file")
+}
+
+/// The camera's preview asked for by its key could not be read: the
+/// edit shows again.
+pub(crate) fn camera_missing(st: &mut State, app: &App) {
+    if camera_on(st) {
+        off(st, app, false);
+        app.set_status(no_camera().into());
+    }
+}
+
+/// The key: the Original if the edit shows, the edit if the Original
+/// does.
+pub(crate) fn key(st: &mut State, app: &App, worker: &Worker) {
+    let from_camera = camera_on(st);
+    if st.develop.original.on && !from_camera {
         off(st, app, false);
         return;
     }
@@ -256,26 +337,18 @@ pub(crate) fn key(st: &mut State, app: &App, worker: &Worker) {
     let Some(c) = st.current else {
         return;
     };
-    if st.culling.cull.is_some()
-        || !crate::panel::edit::develops_here(st)
-        || crate::panel::viewport::own_develop(st).is_none()
-        || crate::panel::cull::standing_in(st).is_some()
-    {
-        return;
-    }
     let (Some(frame), Some(original)) = (st.key_of(c), start_of(st)) else {
+        return;
+    };
+    let Some(edited) = stands_over(st) else {
         return;
     };
     let panel = read_edit(app, &st.develop.edit, st.develop.target);
     let edit = under_geometry(original, &panel);
     let turn = current_turn(st);
-    // The edit's picture is put back as it is only when it is the
-    // latest develop of it, all made: else the edit develops again.
-    let whole = edit_picture_whole(st);
-    let edited = if whole { Shown::on_screen(st) } else { None };
     // Where the edit develops the very picture the Original does, the
     // edit's develop is the Original's: nothing is developed for it.
-    let alike = whole && crate::panel::beside::develops_alike(st, app, &panel, &edit);
+    let alike = edited.is_some() && crate::panel::beside::develops_alike(st, app, &panel, &edit);
     let o = &mut st.develop.original;
     // Kept of this frame at this turn, under this lens drawing.
     let of = Some((frame, turn % 4));
@@ -285,6 +358,7 @@ pub(crate) fn key(st: &mut State, app: &App, worker: &Worker) {
     }
     o.edited = edited;
     o.on = true;
+    o.camera = false;
     o.edit = Some(edit.clone());
     o.word.say(app);
     app.set_original_on(true);
@@ -312,6 +386,9 @@ pub(crate) fn key(st: &mut State, app: &App, worker: &Worker) {
             of: crate::panel::edit::develop_of(st),
         });
     }
+    if from_camera {
+        st.develop.stood_view = crate::panel::cull::stood_view(st, generation);
+    }
     app.window().request_redraw();
 }
 
@@ -334,6 +411,10 @@ pub(crate) fn off(st: &mut State, app: &App, follows: bool) {
     let generation = st.develop.generation;
     if edited.is_some_and(|p| p.put_up(st, generation)) {
         app.set_busy(false);
+        // A zoom chosen on the camera's preview stays, on the same place.
+        if st.develop.original.camera {
+            st.develop.stood_view = crate::panel::cull::stood_view(st, generation);
+        }
     } else if !follows && crate::panel::edit::develops_here(st) {
         develop_edit(st, app);
     }
@@ -433,7 +514,7 @@ pub(crate) fn keep(
 /// screen is drawn under until the next frame's lands.
 pub(crate) fn forget(st: &mut State) -> Option<Edit> {
     let o = std::mem::take(&mut st.develop.original);
-    o.edit.filter(|_| o.on && o.asked.is_none())
+    o.edit.filter(|_| o.on && !o.camera && o.asked.is_none())
 }
 
 /// The Original's picture kept is not its develop any more (a turn, a
@@ -539,6 +620,9 @@ pub(crate) fn rewritten(st: &mut State, generation: u64) {
     o.start = None;
     o.picture = None;
     o.edited = None;
+    // The camera's preview is of the old bytes too: the develop of the
+    // new ones takes its place.
+    o.on &= !o.camera;
     o.reread = o.on.then_some(generation);
 }
 
@@ -622,6 +706,15 @@ pub(crate) fn install(app: &App, state: &Rc<Shared>, worker: &Rc<Worker>) {
                 return;
             };
             key(&mut state.borrow_mut(), &app, &worker);
+        });
+    }
+    {
+        let (state, app_weak) = (state.clone(), app.as_weak());
+        app.on_camera_preview_key(move || {
+            let Some(app) = app_weak.upgrade() else {
+                return;
+            };
+            camera_key(&mut state.borrow_mut(), &app);
         });
     }
     {

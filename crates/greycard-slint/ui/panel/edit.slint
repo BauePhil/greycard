@@ -43,6 +43,9 @@ export component LightSection inherits Section {
     callback view-changed();
     callback develop-changed();
     callback light-auto();
+    /// The sliders are being fitted to the JPEG in the raw.
+    in property <bool> as-camera-fitting;
+    callback light-as-camera();
 
     title: @tr("LIGHT");
     owner: root.target-name;
@@ -56,6 +59,11 @@ export component LightSection inherits Section {
     action-button: true;
     action-enabled: root.raw-input;
     action-clicked => { root.light-auto(); }
+    // The light and color sliders fitted to the camera's JPEG in the raw.
+    // Light: a button beside Auto, the sliders set to look as shot in camera
+    second-action: root.auto-shown ? @tr("As shot") : "";
+    second-action-enabled: root.raw-input && !root.as-camera-fitting;
+    second-action-clicked => { root.light-as-camera(); }
     // Named so the tests find it.
     exposure := EditSlider {
         label: @tr("Exposure");

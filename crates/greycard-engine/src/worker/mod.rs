@@ -1455,6 +1455,40 @@ impl FrameDevelop {
         })
     }
 
+    /// [`FrameDevelop::develop`] from the mosaic binned
+    /// ([`crate::reduced`]): a picture at least 2048 on its long edge
+    /// where the frame is, without the capture sharpen and the
+    /// denoisers, for a fraction of the time. For a measure of color
+    /// and tone; the frame's lift is not read ([`FrameDevelop::lift`]).
+    pub(crate) fn develop_reduced(
+        path: &std::path::Path,
+        edit: &Edit,
+        lenses: Option<&greycard_lens::Database>,
+    ) -> Result<FrameDevelop, String> {
+        let reduced = crate::reduced::develop(path, edit, 0, lenses).map_err(|e| e.to_string())?;
+        let source = (reduced.image.width as u32, reduced.image.height as u32);
+        Ok(FrameDevelop {
+            image: Arc::new(reduced.image),
+            input: crate::finish::FinishInput {
+                source,
+                full: reduced.full,
+                guide: Some(reduced.guide),
+                planes: reduced.detail,
+                rasters: Default::default(),
+                white: reduced.white,
+                clip_level: reduced.clip_level,
+                kind: reduced.kind,
+                // As in `develop`.
+                camera: None,
+                eight_bit: false,
+                own_curve: reduced.own_curve,
+                edges: None,
+            },
+            lift: None,
+            left_out: Vec::new(),
+        })
+    }
+
     /// What the finish reads beside the picture, for a test that changes
     /// it.
     #[cfg(test)]
@@ -1512,6 +1546,21 @@ impl FrameDevelop {
     /// (`greycard_edit::baseline::FrameStart::of_frame`).
     pub fn lift(&self) -> Option<f32> {
         self.lift
+    }
+
+    /// The profile's or the file's own tone curve `edit` renders this
+    /// frame with in the display curve's place, if any.
+    pub(crate) fn profile_tone(
+        &self,
+        edit: &Edit,
+    ) -> Option<greycard_render::profile_tone::ProfileTone> {
+        greycard_render::profile_tone::ProfileTone::of(
+            edit,
+            &greycard_edit::ForFrame {
+                stores: &crate::stages::stores(),
+                own_curve: self.input.own_curve.clone(),
+            },
+        )
     }
 
     /// The bytes the developed picture holds.

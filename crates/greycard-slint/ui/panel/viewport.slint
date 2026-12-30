@@ -886,7 +886,7 @@ export component Viewport inherits Rectangle {
                 self.hand-down = (root.hand || (e.modifiers.shift && !root.shift-holds)) && root.hand-tool
                     && e.button == PointerEventButton.left;
                 self.shift-down = e.modifiers.shift;
-                if (root.placeholder) {
+                if (root.placeholder && !root.original) {
                 } else if (root.original) {
                     if (root.tool-held) {
                         self.back-down = true;

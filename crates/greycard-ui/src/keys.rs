@@ -585,6 +585,11 @@ pub(crate) const TABLE: &[Group] = &[
                 marked::tr!("In Compare, open the pinned frame or the one beside it"),
             ),
             act(
+                "camera-preview",
+                &["Ctrl+Shift+Y"],
+                marked::tr!("Show the camera's preview from the raw, and back"),
+            ),
+            act(
                 "before-after",
                 &["Y"],
                 marked::tr!("Show the original beside the edit, and back"),

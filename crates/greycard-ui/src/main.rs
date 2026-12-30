@@ -1077,6 +1077,7 @@ impl State {
                 corners: Default::default(),
                 as_shot_white: None,
                 before_as_shot: None,
+                as_camera: None,
                 white_cache: None,
                 shown_white: None,
                 debounce: slint::Timer::default(),
@@ -1306,6 +1307,7 @@ pub(crate) fn install_callbacks(app: &App, state: Rc<Shared>, worker: Rc<Worker>
     panel::fields::install(app, &state, &worker);
     panel::color::install(app, &state, &worker);
     panel::viewport::install(app, &state, &worker);
+    panel::as_camera::install(app, &state);
     panel::deliver::install(app, &state, &worker);
     panel::export_profiles::install(app, &state);
     panel::export_menu::install(app, &state, &worker);
