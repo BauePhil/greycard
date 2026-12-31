@@ -247,6 +247,59 @@ fn add_to_queue_keeps_what_export_would_take_and_writes_it() {
     crate::testing::remove_dir_retry(&dir);
 }
 
+/// Ctrl+Shift+Q adds the selection to the queue with the sheet's
+/// choices as they stand and no sheet opens; under a sheet or while
+/// the window is busy it does nothing.
+#[test]
+fn ctrl_shift_q_adds_to_the_queue_with_the_sheets_choices() {
+    let (dir, files) = shoot("queue-key", 3);
+    let app = crate::testing::window(3);
+    let (state, _worker) = crate::testing::state_for(&app, files.clone());
+    {
+        let mut st = state.borrow_mut();
+        st.current = Some(0);
+        st.views.picked = vec![0, 2];
+        st.work.export_queue_file = Some(queue_file(&dir));
+    }
+    app.set_selected(0);
+    app.set_export_format("PNG".into());
+    app.set_export_quality(80.0);
+    app.set_export_size("1024".into());
+    app.set_export_place(crate::sheet::BESIDE.into());
+    app.set_export_subfolder("web".into());
+
+    crate::testing::press_ctrl_shift(&app, "q");
+    assert!(!app.get_export_open(), "no sheet");
+    {
+        let st = state.borrow();
+        assert_eq!(st.work.export_queue.len(), 1);
+        let e = &st.work.export_queue[0];
+        assert_eq!(e.frames.len(), 2);
+        assert_eq!(e.frames[0].source, files[0]);
+        assert_eq!(e.frames[1].source, files[2]);
+        assert_eq!(e.sheet.format, "PNG");
+        assert_eq!(e.sheet.quality, 80.0);
+        assert_eq!(e.sheet.size, "1024");
+        assert_eq!(e.folder, None);
+        assert_eq!(
+            e.sheet.subfolder().unwrap().as_deref(),
+            Some(Path::new("web"))
+        );
+    }
+    assert_eq!(export_queue::load(&queue_file(&dir)).len(), 1);
+
+    // Under a sheet, and while busy: nothing more is queued.
+    app.set_export_open(true);
+    crate::testing::press_ctrl_shift(&app, "q");
+    assert_eq!(state.borrow().work.export_queue.len(), 1, "under a sheet");
+    app.set_export_open(false);
+    app.set_busy(true);
+    crate::testing::press_ctrl_shift(&app, "q");
+    assert_eq!(state.borrow().work.export_queue.len(), 1, "while busy");
+    app.set_busy(false);
+    crate::testing::remove_dir_retry(&dir);
+}
+
 /// Export the queue runs the entries in order, each as a set under
 /// its own sheet and preset, each frame a line in its history, and
 /// an entry leaves the queue (and the file) once its frames are

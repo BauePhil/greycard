@@ -486,6 +486,21 @@ pub(crate) fn press_ctrl(app: &App, key: impl Into<slint::SharedString>) {
         .dispatch_event(WindowEvent::KeyReleased { text: control() });
 }
 
+/// `key` pressed with Ctrl and Shift held (Cmd and Shift on a Mac).
+pub(crate) fn press_ctrl_shift(app: &App, key: impl Into<slint::SharedString>) {
+    let control = || slint::SharedString::from(slint::platform::Key::Control);
+    let shift = || slint::SharedString::from(slint::platform::Key::Shift);
+    app.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: control() });
+    app.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: shift() });
+    press(app, key);
+    app.window()
+        .dispatch_event(WindowEvent::KeyReleased { text: shift() });
+    app.window()
+        .dispatch_event(WindowEvent::KeyReleased { text: control() });
+}
+
 /// `key` pressed with Shift held.
 pub(crate) fn press_shift(app: &App, key: impl Into<slint::SharedString>) {
     let shift = || slint::SharedString::from(slint::platform::Key::Shift);

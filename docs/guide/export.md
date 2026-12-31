@@ -405,8 +405,10 @@ The queue keeps exports to run later, such as a day's picks to send
 once you are done editing.
 
 1. Set up the menu as for an export.
-2. Click **Add to queue**. The batch goes where **Output folder** and
-   **Subfolder** say now. Nothing is exported yet.
+2. Click **Add to queue**, or press **Ctrl+Shift+Q** from outside the
+   menu. Both use the menu's choices as they stand and open nothing.
+   The batch goes where **Output folder** and **Subfolder** say now.
+   Nothing is exported yet.
 3. Repeat for other frames or other presets.
 4. When ready, open the Export menu and click **Export the queue**.
 

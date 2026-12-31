@@ -415,6 +415,7 @@ with a drag moves the picture; a tap of **Space** still zooms.
 | Ctrl+Shift+I | Import from a card |
 | Ctrl+Shift+E | Export |
 | Ctrl+E | Export with the last settings |
+| Ctrl+Shift+Q | Add the selected frames to the export queue |
 | Ctrl+, | Settings |
 | Ctrl+Q | Quit, on Linux and Windows |
 | ? | The Keys menu |

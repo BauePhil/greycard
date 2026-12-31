@@ -650,6 +650,11 @@ pub(crate) const TABLE: &[Group] = &[
                 &["Ctrl+E"],
                 marked::tr!("Export with the last settings"),
             ),
+            act(
+                "queue-add",
+                &["Ctrl+Shift+Q"],
+                marked::tr!("Add the selected frames to the export queue"),
+            ),
             act("settings", &["Ctrl+,"], marked::tr!("Settings")),
             act("keys", &["?"], marked::tr!("The list of keys")),
             // Not on a Mac (`NOT_MAC`).

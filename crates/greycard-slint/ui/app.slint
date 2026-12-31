@@ -6601,6 +6601,16 @@ export component App inherits Window {
                 root.export-again();
                 return EventResult.accept;
             }
+            // Ctrl+Shift+Q: the selection into the export queue with the
+            // sheet's choices as they stand, as its Add to queue button
+            // does, and no sheet opens. Under a sheet, or with a set busy
+            // or being sent, nothing. Held, one press.
+            if (chord == "Ctrl+Shift+Q") {
+                if (!repeat && !root.sheet-open() && root.can-export()) {
+                    root.export-queue-add();
+                }
+                return EventResult.accept;
+            }
             // Ctrl+, is where a desktop application keeps its
             // settings; nothing else here binds a comma.
             if (chord == "Ctrl+," && !root.sheet-open()) {
