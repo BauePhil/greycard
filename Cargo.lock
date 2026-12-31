@@ -2245,6 +2245,7 @@ dependencies = [
  "fontique",
  "greycard-core",
  "greycard-edit",
+ "greycard-film",
  "half",
  "image",
  "image-webp",
@@ -2273,6 +2274,7 @@ dependencies = [
  "nusb",
  "thiserror 2.0.21",
  "tracing-subscriber",
+ "windows",
 ]
 
 [[package]]
