@@ -139,8 +139,8 @@ echo "built $app ($version)"
 
 if $open; then
     if [ $# -gt 0 ]; then
-        open -a "$launch" --args "$@"
+        open "$launch" --args "$@"
     else
-        open -a "$launch"
+        open "$launch"
     fi
 fi
